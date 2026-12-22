@@ -1,0 +1,17 @@
+# Personal notes: never commit
+private/
+CLAUDE.local.md
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies and builds
+node_modules/
+.next/
+dist/
+.vercel/
+.DS_Store
+next-env.d.ts
+*.tsbuildinfo

@@ -1,0 +1,10 @@
+packages:
+  - apps/*
+  - packages/*
+ignoredBuiltDependencies:
+  - sharp
+onlyBuiltDependencies:
+  - esbuild
+# magic-string 1.x can't be loaded by Tailwind on Node older than 22.12.
+overrides:
+  "@tailwindcss/node>magic-string": ^0.30.21
