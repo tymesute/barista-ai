@@ -54,6 +54,29 @@ From Cartesia's and LiveKit's docs, read Dec 20, 2026. Re-check before building.
 - Word timestamps need `ink-preview`; `ink-2` sends text only.
 - Access tokens last up to 1 hour. The token guide's list of STT endpoints doesn't mention `/stt/turns/websocket`, but the API reference says the `stt` grant covers any STT endpoint. Test this first.
 
+## First real results, Dec 24, 2026
+
+Two short sessions (one person, one synthetic voice), so treat these as rough.
+
+- Browser streaming works with a short-lived token for both Ink 2 and Sonic, including `/stt/turns/websocket`.
+- Ink 2 held the turn through "um" all three times.
+- A sound during playback stopped the agent about 260–370 ms after the sound began (synthetic voice, volume-based estimate).
+- Going quiet to `turn.end`: about 450–750 ms. Reply request to first audio: about 140–350 ms. No LLM yet.
+- "Mm-hmm" and "stop" both stop the agent, and then each gets a reply as if it were a full turn.
+- Not yet tested at this point: long pauses, background noise, phone-quality audio, and echo on speakers.
+
+## Longer session, Dec 25, 2026
+
+One person, 130 seconds, six turns, following a script meant for laptop speakers without headphones.
+
+- Four replies of 9–10 seconds each played to the end with no self-interruption.
+- The connection outlived the 60-second token, including about 68 seconds with nobody talking, then heard and answered the next turn normally.
+- The scripted "um" plus pause stayed one turn. The log doesn't measure how long the pause was.
+- "Mm-hmm" and "stop" each stopped the agent, with `turn.start` about 380 ms and 205 ms after the sound began. Each then got its own full reply.
+- Going quiet to `turn.end`: about 220–940 ms. Reply request to first audio: about 130–300 ms. Both are rough.
+- The first words of the session were missed. The caller was probably already talking when the connection opened.
+- Still not tested: background noise, phone-quality audio, other people and other speakers.
+
 ## Sources
 
 - https://docs.cartesia.ai/llms.txt

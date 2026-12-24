@@ -4,6 +4,7 @@ import { openSocket, parseJson } from "./socket";
 
 const FRAMES_PER_SEND = 4; // 4 x 20 ms = the 80 ms chunks Cartesia recommends
 const LOUD = 0.015; // rough volume above which we assume someone is talking
+const NEW_SOUND_AFTER_MS = 400; // this much quiet means the next sound is a new one
 
 interface ListenerHandlers {
   onMessage: (message: SttMessage) => void;
@@ -14,6 +15,8 @@ interface ListenerHandlers {
 export class Listener {
   /** When the mic was last loud. Used to estimate how long a reply takes. */
   lastLoudAt: number | null = null;
+  /** When the latest stretch of sound began. */
+  loudSince: number | null = null;
   private closed = false;
   private pending: Int16Array[] = [];
 
@@ -78,7 +81,13 @@ export class Listener {
   }
 
   private handleFrame(frame: Int16Array): void {
-    if (volume(frame) > LOUD) this.lastLoudAt = performance.now();
+    if (volume(frame) > LOUD) {
+      const now = performance.now();
+      if (this.lastLoudAt === null || now - this.lastLoudAt > NEW_SOUND_AFTER_MS) {
+        this.loudSince = now;
+      }
+      this.lastLoudAt = now;
+    }
 
     this.pending.push(frame);
     if (this.pending.length < FRAMES_PER_SEND) return;

@@ -1,9 +1,10 @@
 "use client";
 
 import { decideBase } from "@repo/protocol";
-import type { SttMessage } from "@repo/schema";
+import type { SessionEvent, SttMessage } from "@repo/schema";
 import { useEffect, useRef, useState } from "react";
 import { Listener } from "@/lib/listener";
+import { SessionRecorder } from "@/lib/session-recorder";
 import { fetchToken } from "@/lib/socket";
 import { Speaker } from "@/lib/speaker";
 
@@ -11,10 +12,8 @@ const FIXED_REPLY =
   "Got it. This is a fixed reply, and it's a little long on purpose, so you have plenty of time to talk over me. Try saying mm-hmm first, and then try telling me to stop.";
 
 type Status = "off" | "starting" | "listening" | "speaking";
-interface LogLine {
+interface LogLine extends SessionEvent {
   id: number;
-  seconds: string;
-  text: string;
 }
 
 const STATUS_TEXT: Record<Status, string> = {
@@ -31,18 +30,20 @@ export function VoiceCheck() {
   const [log, setLog] = useState<LogLine[]>([]);
   const [turnEndMs, setTurnEndMs] = useState<number | null>(null);
   const [firstAudioMs, setFirstAudioMs] = useState<number | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
 
   const listener = useRef<Listener | null>(null);
   const speaker = useRef<Speaker | null>(null);
   /** Goes up on every start and stop, so a slow start can tell it was cancelled. */
   const session = useRef(0);
-  const startedAt = useRef(0);
+  const recorder = useRef<SessionRecorder | null>(null);
   const nextId = useRef(0);
 
-  function addLog(text: string) {
-    const seconds = ((performance.now() - startedAt.current) / 1000).toFixed(2);
-    const line = { id: nextId.current++, seconds, text };
-    setLog((lines) => [line, ...lines].slice(0, 100));
+  function record(event: Omit<SessionEvent, "atMs">) {
+    const saved = recorder.current?.add(event);
+    if (!saved) return;
+    const line = { id: nextId.current++, ...saved };
+    setLog((lines) => [line, ...lines].slice(0, 200));
   }
 
   function closeAll() {
@@ -54,6 +55,9 @@ export function VoiceCheck() {
   }
 
   function end(message: string | null = null) {
+    if (message) record({ type: "error", text: message });
+    record({ type: "session_end" });
+    recorder.current = null;
     closeAll();
     setStatus("off");
     setError(message);
@@ -64,7 +68,8 @@ export function VoiceCheck() {
   async function start() {
     closeAll();
     const mine = session.current;
-    startedAt.current = performance.now();
+    recorder.current = new SessionRecorder(() => setSaveFailed(true));
+    setSaveFailed(false);
     setStatus("starting");
     setError(null);
     setTranscript("");
@@ -77,11 +82,11 @@ export function VoiceCheck() {
       const newSpeaker = new Speaker(fetchToken, {
         onFirstAudio: (ms) => {
           setFirstAudioMs(ms);
-          addLog(`First audio after ${Math.round(ms)} ms`);
+          record({ type: "first_audio", ms, measures: "reply requested to first audio" });
         },
         onFinished: () => {
           setStatus("listening");
-          addLog("Agent finished speaking");
+          record({ type: "agent_finished" });
         },
         onError: (message) => end(message),
       });
@@ -95,7 +100,7 @@ export function VoiceCheck() {
       if (session.current !== mine) return newListener.stop();
       listener.current = newListener;
       setStatus("listening");
-      addLog("Connected");
+      record({ type: "connected" });
     } catch (cause) {
       if (session.current === mine) end(describe(cause));
     }
@@ -103,17 +108,31 @@ export function VoiceCheck() {
 
   function handleHeard(message: SttMessage) {
     if (message.type === "error") return end(message.message ?? "Cartesia listening error.");
-    if (message.type !== "turn.update") {
-      addLog("transcript" in message ? `${message.type}: "${message.transcript}"` : message.type);
-    }
+    if (message.type === "connected") return;
     if (message.type === "turn.start") setTranscript("");
     if ("transcript" in message) setTranscript(message.transcript);
+    if (message.type === "turn.eager_end") record({ type: message.type, text: message.transcript });
+    if (message.type === "turn.resume") record({ type: message.type });
 
     if (message.type === "turn.start") {
+      const soundStarted = listener.current?.loudSince;
+      record({
+        type: message.type,
+        ...(soundStarted != null && {
+          ms: performance.now() - soundStarted,
+          measures: "sound began to turn.start (rough)",
+        }),
+      });
       act(decideBase({ type: "started" }, { agentSpeaking: isSpeaking() }));
     } else if (message.type === "turn.end") {
       const quietSince = listener.current?.lastLoudAt;
-      if (quietSince != null) setTurnEndMs(performance.now() - quietSince);
+      const quietMs = quietSince == null ? null : performance.now() - quietSince;
+      setTurnEndMs(quietMs);
+      record({
+        type: message.type,
+        text: message.transcript,
+        ...(quietMs !== null && { ms: quietMs, measures: "caller went quiet to turn.end (rough)" }),
+      });
       act(
         decideBase(
           { type: "ended", transcript: message.transcript },
@@ -124,7 +143,7 @@ export function VoiceCheck() {
   }
 
   function act(decision: ReturnType<typeof decideBase>) {
-    addLog(`→ ${decision.action} (${decision.reason})`);
+    record({ type: "decision", text: `${decision.action} (${decision.reason})` });
     if (decision.action === "reply") speak();
     if (decision.action === "stop_speaking") stopSpeaking();
   }
@@ -147,18 +166,23 @@ export function VoiceCheck() {
     setStatus("listening");
   }
 
+  function press(button: string, action: () => void) {
+    record({ type: "button", text: button });
+    action();
+  }
+
   const running = status === "listening" || status === "speaking";
 
   return (
     <section className="mt-8 space-y-6">
       <div className="flex flex-wrap items-center gap-3">
-        <Button onClick={() => (status === "off" ? void start() : end())} primary>
+        <Button onClick={() => (status === "off" ? void start() : press("End session", () => end()))} primary>
           {status === "off" ? "Start" : "End session"}
         </Button>
-        <Button onClick={speak} disabled={!running}>
+        <Button onClick={() => press("Say the test sentence", speak)} disabled={!running}>
           Say the test sentence
         </Button>
-        <Button onClick={stopSpeaking} disabled={status !== "speaking"}>
+        <Button onClick={() => press("Stop speaking", stopSpeaking)} disabled={status !== "speaking"}>
           Stop speaking
         </Button>
         <span role="status" className="text-sm text-neutral-600">
@@ -186,11 +210,24 @@ export function VoiceCheck() {
 
       <div>
         <h2 className="font-medium">Event log (newest first)</h2>
+        <p className={`text-sm ${saveFailed ? "text-red-800" : "text-neutral-600"}`}>
+          {saveFailed
+            ? "This session couldn't be saved. Copy the log before you leave the page."
+            : "Saved on this computer in apps/web/session-logs. Text only, no audio."}
+        </p>
         <ol className="mt-2 max-h-80 overflow-y-auto rounded-md bg-neutral-50 px-4 py-3 font-mono text-sm">
           {log.length === 0 && <li className="text-neutral-500">Nothing yet.</li>}
           {log.map((line) => (
             <li key={line.id}>
-              <span className="text-neutral-500">{line.seconds}s</span> {line.text}
+              <span className="text-neutral-500">{(line.atMs / 1000).toFixed(2)}s</span>{" "}
+              {line.type}
+              {line.text && `: ${line.text}`}
+              {line.ms !== undefined && (
+                <span className="text-neutral-500">
+                  {" "}
+                  [{Math.round(line.ms)} ms, {line.measures}]
+                </span>
+              )}
             </li>
           ))}
         </ol>

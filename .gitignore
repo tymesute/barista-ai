@@ -15,3 +15,6 @@ dist/
 .DS_Store
 next-env.d.ts
 *.tsbuildinfo
+
+# Recorded voice sessions (contain what people said)
+apps/web/session-logs/
