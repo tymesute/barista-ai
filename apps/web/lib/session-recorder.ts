@@ -1,7 +1,10 @@
 import type { SessionEvent, SessionLog } from "@repo/schema";
 import { STT_MODEL } from "./cartesia-config";
 
-/** Keeps one session's events and saves them as they happen. */
+/**
+ * The notebook: keeps one session's events and saves them as they happen, by
+ * sending them to our server (app/api/session-log). Text and timings, no audio.
+ */
 export class SessionRecorder {
   private readonly startedAt = performance.now();
   private readonly log: SessionLog = {
@@ -16,6 +19,7 @@ export class SessionRecorder {
 
   constructor(private readonly onSaveFailed: () => void) {}
 
+  /** Writes down one event, stamped with the time since the session started. */
   add(event: Omit<SessionEvent, "atMs">): SessionEvent {
     const full = { atMs: Math.round(performance.now() - this.startedAt), ...event };
     this.log.events.push(full);

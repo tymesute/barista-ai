@@ -23,6 +23,10 @@ const STATUS_TEXT: Record<Status, string> = {
   speaking: "Agent speaking",
 };
 
+/**
+ * The conductor: the test page, and what connects the ears, brain and mouth.
+ * They never talk to each other directly; everything passes through here.
+ */
 export function VoiceCheck() {
   const [status, setStatus] = useState<Status>("off");
   const [transcript, setTranscript] = useState("");
@@ -39,6 +43,7 @@ export function VoiceCheck() {
   const recorder = useRef<SessionRecorder | null>(null);
   const nextId = useRef(0);
 
+  /** Adds an event to the saved log and the one on screen. */
   function record(event: Omit<SessionEvent, "atMs">) {
     const saved = recorder.current?.add(event);
     if (!saved) return;
@@ -65,6 +70,7 @@ export function VoiceCheck() {
 
   useEffect(() => closeAll, []);
 
+  /** Start button: connect the mouth, then the ears. */
   async function start() {
     closeAll();
     const mine = session.current;
@@ -106,6 +112,7 @@ export function VoiceCheck() {
     }
   }
 
+  /** The ears heard something. Log it, then ask the brain what to do. */
   function handleHeard(message: SttMessage) {
     if (message.type === "error") return end(message.message ?? "Cartesia listening error.");
     if (message.type === "connected") return;
@@ -142,6 +149,7 @@ export function VoiceCheck() {
     }
   }
 
+  /** Carry out the brain's decision: speak, go quiet, or do nothing. */
   function act(decision: ReturnType<typeof decideBase>) {
     record({ type: "decision", text: `${decision.action} (${decision.reason})` });
     if (decision.action === "reply") speak();

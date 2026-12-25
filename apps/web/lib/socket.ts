@@ -1,6 +1,8 @@
+// Shared by the ears and the mouth: gets a pass and opens a connection to Cartesia.
 import { ErrorResponse, TokenResponse } from "@repo/schema";
 import { CARTESIA_VERSION } from "./cartesia-config";
 
+/** Asks our own server for a short-lived pass. The real API key never comes here. */
 export async function fetchToken(): Promise<string> {
   const response = await fetch("/api/cartesia-token", { method: "POST" });
   const body: unknown = await response.json().catch(() => null); // a crash sends HTML
@@ -10,7 +12,10 @@ export async function fetchToken(): Promise<string> {
   throw new Error(problem.success ? problem.data.error : "Couldn't get a Cartesia token.");
 }
 
-/** Browsers can't set WebSocket headers, so the short-lived token goes in the URL. */
+/**
+ * Opens a live two-way connection (a WebSocket), or gives up after 10 seconds.
+ * Browsers can't set WebSocket headers, so the short-lived token goes in the URL.
+ */
 export function openSocket(
   path: string,
   token: string,
@@ -41,6 +46,7 @@ export function openSocket(
   });
 }
 
+/** Turns text into data. Returns null instead of crashing if it isn't valid. */
 export function parseJson(data: unknown): unknown {
   if (typeof data !== "string") return null;
   try {

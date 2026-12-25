@@ -2,6 +2,7 @@ import { TtsMessage } from "@repo/schema";
 import { TTS_MODEL, VOICE_ID, VOICE_SAMPLE_RATE } from "./cartesia-config";
 import { openSocket, parseJson } from "./socket";
 
+/** Functions the page gives us to call when something happens. */
 interface SpeakerHandlers {
   /** Fires when the first audio of a reply is ready to play. */
   onFirstAudio: (msSinceRequest: number) => void;
@@ -9,7 +10,10 @@ interface SpeakerHandlers {
   onError: (message: string) => void;
 }
 
-/** The mouth: sends text to Sonic and plays the audio as it arrives. */
+/**
+ * The mouth: sends text to Sonic (Cartesia's text to speech) and plays the
+ * audio as it arrives. It says what it's told and goes quiet when told.
+ */
 export class Speaker {
   private readonly audio = new AudioContext({ sampleRate: VOICE_SAMPLE_RATE });
   private readonly playing = new Set<AudioBufferSourceNode>();
@@ -28,10 +32,12 @@ export class Speaker {
     private readonly handlers: SpeakerHandlers,
   ) {}
 
+  /** True from the moment a reply is requested until it has finished playing. */
   get isSpeaking(): boolean {
     return this.contextId !== null;
   }
 
+  /** Makes sure there is an open connection, reusing the current one if it's fine. */
   async connect(): Promise<void> {
     await this.audio.resume();
     if (this.socket?.readyState === WebSocket.OPEN) return;
@@ -57,6 +63,7 @@ export class Speaker {
     this.socket = socket;
   }
 
+  /** Stops anything playing, then asks Sonic to say this text. */
   async speak(text: string): Promise<void> {
     this.stop();
     const contextId = crypto.randomUUID();
@@ -103,6 +110,7 @@ export class Speaker {
     }
   }
 
+  /** Shuts down for good at the end of a session. */
   close(): void {
     if (this.closed) return;
     this.stop();
@@ -111,6 +119,7 @@ export class Speaker {
     void this.audio.close();
   }
 
+  /** Sorts what Sonic sends: a piece of audio, "that's all of it", or an error. */
   private handleMessage(data: unknown): void {
     const parsed = TtsMessage.safeParse(parseJson(data));
     if (!parsed.success) return;
@@ -130,6 +139,7 @@ export class Speaker {
     }
   }
 
+  /** Unpacks one piece of audio and lines it up to play after the last one. */
   private play(base64: string): void {
     const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
     const samples = new Float32Array(bytes.buffer, 0, Math.floor(bytes.byteLength / 4));
@@ -156,6 +166,7 @@ export class Speaker {
     this.playing.add(source);
   }
 
+  /** Done only when all the audio has arrived and all of it has played. */
   private finishIfDone(): void {
     if (!this.allReceived || this.playing.size > 0 || this.contextId === null) return;
     this.contextId = null;

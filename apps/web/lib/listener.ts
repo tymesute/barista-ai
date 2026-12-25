@@ -6,12 +6,16 @@ const FRAMES_PER_SEND = 4; // 4 x 20 ms = the 80 ms chunks Cartesia recommends
 const LOUD = 0.015; // rough volume above which we assume someone is talking
 const NEW_SOUND_AFTER_MS = 400; // this much quiet means the next sound is a new one
 
+/** Functions the page gives us to call when something happens. */
 interface ListenerHandlers {
   onMessage: (message: SttMessage) => void;
   onClosed: (reason: string) => void;
 }
 
-/** The ears: streams the mic to Ink 2 and reports what it hears. */
+/**
+ * The ears: streams the mic to Ink 2 (Cartesia's speech to text) and reports
+ * what it hears. It never decides whether to reply; that's packages/protocol.
+ */
 export class Listener {
   /** When the mic was last loud. Used to estimate how long a reply takes. */
   lastLoudAt: number | null = null;
@@ -26,6 +30,7 @@ export class Listener {
     private readonly audio: AudioContext,
   ) {}
 
+  /** Asks for the mic, connects to Cartesia, and starts sending sound. */
   static async start(token: string, handlers: ListenerHandlers): Promise<Listener> {
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
@@ -44,6 +49,7 @@ export class Listener {
       await audio.resume();
       return listener;
     } catch (error) {
+      // Something failed part-way, so don't leave the mic on.
       if (listener) {
         listener.stop(); // also closes the socket
       } else {
@@ -54,6 +60,7 @@ export class Listener {
     }
   }
 
+  /** Turns the mic off and hangs up. Safe to call twice. */
   stop(): void {
     if (this.closed) return;
     this.closed = true;
@@ -65,6 +72,7 @@ export class Listener {
     this.socket.close();
   }
 
+  /** Connects the pieces: Cartesia's messages go out to the page, mic sound comes in. */
   private wire({ onMessage, onClosed }: ListenerHandlers): void {
     this.socket.onmessage = (event: MessageEvent<unknown>) => {
       if (this.closed) return;
@@ -85,6 +93,7 @@ export class Listener {
     this.audio.createMediaStreamSource(this.stream).connect(mic);
   }
 
+  /** Runs for every 20 ms of sound: notes if it was loud, and sends sound in groups of four. */
   private handleFrame(frame: Int16Array): void {
     if (volume(frame) > LOUD) {
       const now = performance.now();
@@ -107,6 +116,7 @@ export class Listener {
   }
 }
 
+/** Average loudness of one frame, from 0 (silent) to 1. */
 function volume(frame: Int16Array): number {
   let sum = 0;
   for (const sample of frame) sum += (sample / 32768) ** 2;
