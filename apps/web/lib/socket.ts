@@ -3,12 +3,11 @@ import { CARTESIA_VERSION } from "./cartesia-config";
 
 export async function fetchToken(): Promise<string> {
   const response = await fetch("/api/cartesia-token", { method: "POST" });
-  const body: unknown = await response.json();
-  if (!response.ok) {
-    const parsed = ErrorResponse.safeParse(body);
-    throw new Error(parsed.success ? parsed.data.error : "Couldn't get a Cartesia token.");
-  }
-  return TokenResponse.parse(body).token;
+  const body: unknown = await response.json().catch(() => null); // a crash sends HTML
+  const token = TokenResponse.safeParse(body);
+  if (response.ok && token.success) return token.data.token;
+  const problem = ErrorResponse.safeParse(body);
+  throw new Error(problem.success ? problem.data.error : "Couldn't get a Cartesia token.");
 }
 
 /** Browsers can't set WebSocket headers, so the short-lived token goes in the URL. */

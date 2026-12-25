@@ -14,6 +14,7 @@ export class Speaker {
   private readonly audio = new AudioContext({ sampleRate: VOICE_SAMPLE_RATE });
   private readonly playing = new Set<AudioBufferSourceNode>();
   private socket: WebSocket | null = null;
+  private connecting: Promise<void> | null = null;
   private closed = false;
   /** The reply being spoken. Audio for any other reply is thrown away. */
   private contextId: string | null = null;
@@ -34,6 +35,14 @@ export class Speaker {
   async connect(): Promise<void> {
     await this.audio.resume();
     if (this.socket?.readyState === WebSocket.OPEN) return;
+    // Overlapping replies share one connection attempt.
+    this.connecting ??= this.openConnection().finally(() => {
+      this.connecting = null;
+    });
+    await this.connecting;
+  }
+
+  private async openConnection(): Promise<void> {
     const socket = await openSocket("/tts/websocket", await this.getToken());
     if (this.closed) return socket.close();
     socket.onmessage = (event: MessageEvent<unknown>) => this.handleMessage(event.data);

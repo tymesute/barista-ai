@@ -31,6 +31,7 @@ export class Listener {
       audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
     });
     const audio = new AudioContext({ sampleRate: MIC_SAMPLE_RATE });
+    let listener: Listener | null = null;
     try {
       await audio.audioWorklet.addModule("/mic-worklet.js");
       const socket = await openSocket("/stt/turns/websocket", token, {
@@ -38,13 +39,17 @@ export class Listener {
         encoding: "pcm_s16le",
         sample_rate: String(audio.sampleRate),
       });
-      const listener = new Listener(socket, stream, audio);
+      listener = new Listener(socket, stream, audio);
       listener.wire(handlers);
       await audio.resume();
       return listener;
     } catch (error) {
-      stream.getTracks().forEach((track) => track.stop());
-      void audio.close();
+      if (listener) {
+        listener.stop(); // also closes the socket
+      } else {
+        stream.getTracks().forEach((track) => track.stop());
+        void audio.close();
+      }
       throw error;
     }
   }

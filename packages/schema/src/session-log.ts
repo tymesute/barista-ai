@@ -16,7 +16,8 @@ export const SessionEvent = z.object({
     "error",
     "session_end",
   ]),
-  text: z.string().max(5_000).optional(),
+  /** Very long text is cut, so one long turn can't stop a session being saved. */
+  text: z.string().transform((text) => text.slice(0, 5_000)).optional(),
   /** The duration this event measured, if any. `measures` says what it is. */
   ms: z.number().nonnegative().optional(),
   measures: z.string().max(200).optional(),
