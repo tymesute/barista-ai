@@ -26,6 +26,9 @@ importers:
       '@repo/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
+      '@repo/scenarios':
+        specifier: workspace:*
+        version: link:../../packages/scenarios
       '@repo/schema':
         specifier: workspace:*
         version: link:../../packages/schema
@@ -56,6 +59,12 @@ importers:
         version: 4.3.5
 
   packages/protocol:
+    dependencies:
+      '@repo/schema':
+        specifier: workspace:*
+        version: link:../schema
+
+  packages/scenarios:
     dependencies:
       '@repo/schema':
         specifier: workspace:*

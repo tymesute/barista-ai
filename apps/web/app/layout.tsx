@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Barista AI: voice check",
-  description: "A test page for the listening and speaking parts of a voice agent.",
+  title: "Barista AI",
+  description: "Two voice agents compared: one basic, one that waits for you to finish and notices your mood.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

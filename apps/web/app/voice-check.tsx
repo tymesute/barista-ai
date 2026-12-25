@@ -182,7 +182,7 @@ export function VoiceCheck() {
   const running = status === "listening" || status === "speaking";
 
   return (
-    <section className="mt-8 space-y-6">
+    <section className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
         <Button onClick={() => (status === "off" ? void start() : press("End session", () => end()))} primary>
           {status === "off" ? "Start" : "End session"}
@@ -205,7 +205,7 @@ export function VoiceCheck() {
       )}
 
       <div>
-        <h2 className="font-medium">What it hears</h2>
+        <h3 className="font-medium">What it hears</h3>
         <p className="mt-2 min-h-16 rounded-md border border-neutral-200 px-4 py-3">
           {transcript || <span className="text-neutral-500">Your words will appear here.</span>}
         </p>
@@ -217,7 +217,7 @@ export function VoiceCheck() {
       </dl>
 
       <div>
-        <h2 className="font-medium">Event log (newest first)</h2>
+        <h3 className="font-medium">Event log (newest first)</h3>
         <p className={`text-sm ${saveFailed ? "text-red-800" : "text-neutral-600"}`}>
           {saveFailed
             ? "This session couldn't be saved. Copy the log before you leave the page."
