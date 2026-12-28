@@ -44,6 +44,7 @@ describe("POST /api/llm", () => {
     const messages = [
       { from: "caller", text: "Hi" },
       { from: "agent", text: "Hello" },
+      { from: "agent", text: " " }, // interrupted before anything was heard
       { from: "caller", text: "A latte" },
     ];
     const response = await send({ ...order, messages });
@@ -102,7 +103,7 @@ describe("POST /api/llm", () => {
   it.each([
     ["broken JSON", "{oops", "application/json", 400],
     ["an unknown template", { ...order, scenarioId: "bank" }, "application/json", 400],
-    ["no caller message to answer", { ...order, messages: [] }, "application/json", 400],
+    ["no caller message to answer", { ...order, messages: [{ from: "caller", text: " " }] }, "application/json", 400],
     ["a request from another website", order, "text/plain", 415],
   ])("never calls Gemini for %s", async (_name, body, type, status) => {
     expect((await send(body, type)).status).toBe(status);
