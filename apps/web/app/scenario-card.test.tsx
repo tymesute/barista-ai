@@ -15,8 +15,3 @@ it("puts each price under the right size", () => {
   const latte = html.slice(html.indexOf("Latte"), html.indexOf("Cappuccino"));
   expect(latte.match(/\$[\d.]+/g)).toEqual(["$4.00", "$4.50", "$5.00"]);
 });
-
-it("doesn't give away what's sold out or the agent's rules", () => {
-  expect(html.toLowerCase()).not.toMatch(/sold out|stock/);
-  expect(html).not.toContain(cafe.rules[0]);
-});

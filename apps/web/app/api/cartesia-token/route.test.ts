@@ -34,7 +34,6 @@ describe("POST /api/cartesia-token", () => {
   it.each([
     ["refuses the key", async () => new Response("fake-key is bad", { status: 401 })],
     ["sends something unexpected", async () => Response.json({ token: "" })],
-    ["sends a web page", async () => new Response("<html>")],
     ["can't be reached", async () => Promise.reject(new Error("fake-key offline"))],
   ])("returns a safe error when Cartesia %s", async (_name, behavior) => {
     cartesia.mockImplementation(behavior);

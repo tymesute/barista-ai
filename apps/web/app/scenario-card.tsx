@@ -1,3 +1,4 @@
+import { dollars } from "@repo/scenarios";
 import type { MenuItem, Scenario } from "@repo/schema";
 
 /**
@@ -49,8 +50,4 @@ function Prices({ price }: { price: MenuItem["price"] }) {
   return [price.small, price.medium, price.large].map((cents, column) => (
     <td key={column} className="py-2 text-right">{dollars(cents)}</td>
   ));
-}
-
-function dollars(cents: number): string {
-  return `$${(cents / 100).toFixed(2)}`;
 }

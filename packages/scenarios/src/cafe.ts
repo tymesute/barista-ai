@@ -4,6 +4,7 @@ import { Scenario } from "@repo/schema";
 export const cafe = Scenario.parse({
   id: "cafe",
   name: "Cafe order",
+  role: "You take orders at the counter of a cafe.",
   openingLine: "Hi, welcome in! What can I get you?",
   taskCard:
     "Order two drinks and something to eat. Partway through, change your mind about one of them.",
@@ -23,7 +24,9 @@ export const cafe = Scenario.parse({
     "If something isn't on the menu, say so and suggest the closest item.",
     "If something is sold out, say it's out today and offer another item.",
     "If something is unclear, or a size is missing, ask a short question.",
+    "Never ask which milk they want. Use whole milk in lattes, cappuccinos and hot chocolates, and none in other drinks, unless the customer brings it up.",
     "Never invent items, prices or discounts. Stay on the cafe order.",
-    "Before finishing, repeat the order and the total.",
+    "When the customer is done ordering, always repeat every item with its size and milk, then the total, and ask if that's right. Never give the total without the items.",
+    "Once they say it's right, thank them and say goodbye.",
   ],
 });

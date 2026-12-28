@@ -16,6 +16,8 @@ export type MenuItem = z.infer<typeof MenuItem>;
 export const Scenario = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
+  /** Who the agent is. For the LLM only, never shown on the page. */
+  role: z.string().min(1),
   /** What the agent says first. */
   openingLine: z.string().min(1),
   /** What we ask the tester to do. */

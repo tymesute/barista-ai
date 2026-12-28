@@ -17,5 +17,5 @@ it("says that Agent B isn't built yet", () => {
 
 it("keeps what's sold out and the agent's rules off the whole page", () => {
   expect(html).not.toMatch(/sold out|in ?stock/i);
-  for (const rule of cafe.rules) expect(html).not.toContain(rule.replaceAll("'", "&#x27;"));
+  for (const rule of [cafe.role, ...cafe.rules]) expect(html).not.toContain(rule.replaceAll("'", "&#x27;"));
 });
