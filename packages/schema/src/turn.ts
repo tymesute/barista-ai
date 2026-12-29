@@ -7,8 +7,10 @@ export const TurnEvent = z.discriminatedUnion("type", [
 ]);
 export type TurnEvent = z.infer<typeof TurnEvent>;
 
-export const Decision = z.object({
-  action: z.enum(["reply", "stop_speaking", "wait"]),
-  reason: z.string(),
-});
+export const Decision = z.discriminatedUnion("action", [
+  /** `text` is what the caller said that needs an answer. */
+  z.object({ action: z.literal("reply"), text: z.string(), reason: z.string() }),
+  z.object({ action: z.literal("stop_speaking"), reason: z.string() }),
+  z.object({ action: z.literal("wait"), reason: z.string() }),
+]);
 export type Decision = z.infer<typeof Decision>;

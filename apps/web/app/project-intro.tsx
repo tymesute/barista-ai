@@ -58,7 +58,7 @@ export function ProjectIntro() {
               <th scope="col" className="w-1/3 py-3 pr-3 sm:pr-4 font-normal text-neutral-600">What happens</th>
               <th scope="col" className="w-1/3 py-3 pr-3 sm:pr-4 font-medium">
                 Agent A: the basic one
-                <span className="block font-normal text-neutral-600">You can try its listening below</span>
+                <span className="block font-normal text-neutral-600">You can order from it below</span>
               </th>
               <th scope="col" className="w-1/3 py-3 font-medium">
                 Agent B: the better listener

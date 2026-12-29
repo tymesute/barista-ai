@@ -2,10 +2,15 @@ import { TtsMessage } from "@repo/schema";
 import { TTS_MODEL, VOICE_ID, VOICE_SAMPLE_RATE } from "./cartesia-config";
 import { openSocket, parseJson } from "./socket";
 
+/** Cartesia rejects a reply with no letters or numbers in it. */
+const HAS_WORDS = /[\p{L}\p{N}]/u;
+
 /** Functions the page gives us to call when something happens. */
 interface SpeakerHandlers {
   /** Fires when the first audio of a reply is ready to play. */
   onFirstAudio: (msSinceRequest: number) => void;
+  /** What was played out loud, whether the reply finished or was cut short. */
+  onSpoken: (text: string) => void;
   onFinished: () => void;
   onError: (message: string) => void;
 }
@@ -26,6 +31,9 @@ export class Speaker {
   private nextStart = 0;
   private gotAudio = false;
   private allReceived = false;
+  /** Seconds of audio received for this reply, and when each word in it ends. */
+  private receivedSeconds = 0;
+  private words: { text: string; end: number }[] = [];
 
   constructor(
     private readonly getToken: () => Promise<string>,
@@ -63,29 +71,56 @@ export class Speaker {
     this.socket = socket;
   }
 
-  /** Stops anything playing, then asks Sonic to say this text. */
-  async speak(text: string): Promise<void> {
+  /**
+   * Stops anything playing, then says this text. It can be a whole sentence, or
+   * pieces that are still being written: the voice starts before the last arrives.
+   */
+  async speak(text: string | AsyncIterable<string>): Promise<void> {
     this.stop();
     const contextId = crypto.randomUUID();
     this.contextId = contextId;
     this.requestedAt = performance.now();
     this.gotAudio = false;
     this.allReceived = false;
+    this.receivedSeconds = 0;
+    this.words = [];
     try {
-      await this.connect(); // reconnects if the socket timed out while idle
+      // Connect while the first words are being written; reconnects if it timed out.
+      const connected = this.connect();
+      connected.catch(() => {}); // reported by the awaits below
+      let unsent = "";
+      let started = false;
+      for await (const piece of typeof text === "string" ? [text] : text) {
+        await connected;
+        if (this.contextId !== contextId) return; // interrupted, so drop the rest
+        unsent += piece;
+        if (!started && !HAS_WORDS.test(unsent)) continue; // nothing to say yet
+        this.send(contextId, unsent, true);
+        started = true;
+        unsent = "";
+      }
+      await connected;
+      if (this.contextId !== contextId) return;
+      if (!started) throw new Error("The reply was empty.");
+      this.send(contextId, "", false);
     } catch (error) {
-      if (this.contextId === contextId) this.contextId = null;
+      if (this.contextId !== contextId) return; // interrupted, so nobody is waiting for it
+      this.stop();
       throw error;
     }
-    if (this.contextId !== contextId) return; // interrupted while connecting
+  }
+
+  /** Pieces with the same id are joined exactly as written, then spoken as one reply. */
+  private send(contextId: string, transcript: string, moreToCome: boolean): void {
     this.socket?.send(
       JSON.stringify({
         model_id: TTS_MODEL,
         voice: VOICE_ID,
         language: "en",
-        transcript: text,
+        transcript,
         context_id: contextId,
-        continue: false,
+        continue: moreToCome,
+        add_timestamps: true,
         output_format: {
           container: "raw",
           encoding: "pcm_f32le",
@@ -98,6 +133,7 @@ export class Speaker {
   /** Goes quiet immediately. Cartesia may keep sending audio, so we drop it here. */
   stop(): void {
     const contextId = this.contextId;
+    const spoken = this.wordsPlayed();
     this.contextId = null;
     for (const source of this.playing) {
       source.onended = null;
@@ -108,6 +144,14 @@ export class Speaker {
     if (contextId && !this.allReceived && this.socket?.readyState === WebSocket.OPEN) {
       this.socket.send(JSON.stringify({ context_id: contextId, cancel: true }));
     }
+    if (contextId && spoken) this.handlers.onSpoken(spoken);
+  }
+
+  /** The words that have fully played: everything received, minus what's still queued. */
+  private wordsPlayed(): string {
+    const queued = Math.max(0, this.nextStart - this.audio.currentTime);
+    const played = this.receivedSeconds - queued;
+    return this.words.filter(({ end }) => end <= played).map(({ text }) => text).join(" ");
   }
 
   /** Shuts down for good at the end of a session. */
@@ -119,7 +163,7 @@ export class Speaker {
     void this.audio.close();
   }
 
-  /** Sorts what Sonic sends: a piece of audio, "that's all of it", or an error. */
+  /** Sorts what Sonic sends: audio, word timings, "that's all of it", or an error. */
   private handleMessage(data: unknown): void {
     const parsed = TtsMessage.safeParse(parseJson(data));
     if (!parsed.success) return;
@@ -133,6 +177,9 @@ export class Speaker {
     if (message.context_id !== this.contextId) return;
     if (message.type === "chunk") {
       this.play(message.data);
+    } else if (message.type === "timestamps") {
+      const { words, end } = message.word_timestamps;
+      words.forEach((text, i) => this.words.push({ text, end: end[i] ?? 0 }));
     } else {
       this.allReceived = true;
       this.finishIfDone();
@@ -163,6 +210,7 @@ export class Speaker {
     const startAt = Math.max(this.nextStart, this.audio.currentTime);
     source.start(startAt);
     this.nextStart = startAt + buffer.duration;
+    this.receivedSeconds += buffer.duration;
     this.playing.add(source);
   }
 
@@ -170,6 +218,7 @@ export class Speaker {
   private finishIfDone(): void {
     if (!this.allReceived || this.playing.size > 0 || this.contextId === null) return;
     this.contextId = null;
+    if (this.words.length) this.handlers.onSpoken(this.words.map(({ text }) => text).join(" "));
     this.handlers.onFinished();
   }
 }

@@ -19,6 +19,6 @@ export function decideBase(event: TurnEvent, context: TurnContext): Decision {
     case "ended":
       return event.transcript.trim() === ""
         ? { action: "wait", reason: "turn ended with no words" }
-        : { action: "reply", reason: "engine says the caller is done" };
+        : { action: "reply", text: event.transcript, reason: "engine says the caller is done" };
   }
 }

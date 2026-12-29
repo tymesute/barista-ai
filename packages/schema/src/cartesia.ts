@@ -20,6 +20,12 @@ export type SttMessage = z.infer<typeof SttMessage>;
 /** Messages from Sonic, wss://api.cartesia.ai/tts/websocket */
 export const TtsMessage = z.discriminatedUnion("type", [
   z.object({ type: z.literal("chunk"), context_id: z.string(), data: z.string() }),
+  z.object({
+    type: z.literal("timestamps"),
+    context_id: z.string(),
+    /** When each word ends, in seconds from the start of the reply. */
+    word_timestamps: z.object({ words: z.array(z.string()), end: z.array(z.number()) }),
+  }),
   z.object({ type: z.literal("done"), context_id: z.string() }),
   z.object({
     type: z.literal("error"),

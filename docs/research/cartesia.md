@@ -77,6 +77,17 @@ One person, 130 seconds, six turns, following a script meant for laptop speakers
 - The first words of the session were missed. The caller was probably already talking when the connection opened.
 - Still not tested: background noise, phone-quality audio, other people and other speakers.
 
+## Text in pieces, tested Dec 29, 2026
+
+A few runs with one voice, so treat the times as rough.
+
+- Pieces sent 60 ms apart started speaking about 190 ms after the first, against 130–290 ms for the whole sentence at once. The default buffering waits for a natural break.
+- A pause of up to 4 seconds between pieces was fine: speech continued when the next piece arrived.
+- `done` came only after the closing message (`continue: false` with an empty transcript).
+- Closing a reply that had no text returns the error "No valid transcripts passed."
+- Cancelling an unknown `context_id` returns an error that carries that same id.
+- With `add_timestamps: true`, Sonic sends each word's start and end in seconds of reply audio, usually just after that audio. Words match the text sent, punctuation included, even when a piece ends mid-word.
+
 ## Sources
 
 - https://docs.cartesia.ai/llms.txt

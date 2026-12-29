@@ -11,6 +11,7 @@ export const SessionEvent = z.object({
     "turn.end",
     "decision",
     "first_audio",
+    "agent_said",
     "agent_finished",
     "button",
     "error",

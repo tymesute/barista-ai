@@ -1,15 +1,13 @@
 "use client";
 
 import { decideBase } from "@repo/protocol";
-import type { SessionEvent, SttMessage } from "@repo/schema";
+import type { ChatMessage, Decision, Scenario, SessionEvent, SttMessage } from "@repo/schema";
 import { useEffect, useRef, useState } from "react";
+import { Conversation } from "@/lib/conversation";
 import { Listener } from "@/lib/listener";
 import { SessionRecorder } from "@/lib/session-recorder";
 import { fetchToken } from "@/lib/socket";
 import { Speaker } from "@/lib/speaker";
-
-const FIXED_REPLY =
-  "Got it. This is a fixed reply, and it's a little long on purpose, so you have plenty of time to talk over me. Try saying mm-hmm first, and then try telling me to stop.";
 
 type Status = "off" | "starting" | "listening" | "speaking";
 interface LogLine extends SessionEvent {
@@ -20,16 +18,17 @@ const STATUS_TEXT: Record<Status, string> = {
   off: "Not started",
   starting: "Connecting…",
   listening: "Listening",
-  speaking: "Agent speaking",
+  speaking: "Agent replying",
 };
 
 /**
- * The conductor: the test page, and what connects the ears, brain and mouth.
- * They never talk to each other directly; everything passes through here.
+ * The conductor: the test page, and what connects the ears, brain, memory and mouth.
+ * The ears and brain only report what they find; this is what acts on it.
  */
-export function VoiceCheck() {
+export function VoiceCheck({ scenario }: { scenario: Scenario }) {
   const [status, setStatus] = useState<Status>("off");
   const [transcript, setTranscript] = useState("");
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [log, setLog] = useState<LogLine[]>([]);
   const [turnEndMs, setTurnEndMs] = useState<number | null>(null);
@@ -38,10 +37,12 @@ export function VoiceCheck() {
 
   const listener = useRef<Listener | null>(null);
   const speaker = useRef<Speaker | null>(null);
+  const conversation = useRef<Conversation | null>(null);
   /** Goes up on every start and stop, so a slow start can tell it was cancelled. */
   const session = useRef(0);
   const recorder = useRef<SessionRecorder | null>(null);
   const nextId = useRef(0);
+  const messageList = useRef<HTMLOListElement>(null);
 
   /** Adds an event to the saved log and the one on screen. */
   function record(event: Omit<SessionEvent, "atMs">) {
@@ -54,23 +55,30 @@ export function VoiceCheck() {
   function closeAll() {
     session.current++;
     listener.current?.stop();
+    conversation.current?.interrupt();
     speaker.current?.close();
     listener.current = null;
+    conversation.current = null;
     speaker.current = null;
   }
 
   function end(message: string | null = null) {
+    closeAll(); // before the last entries, so the log has what the agent was saying
     if (message) record({ type: "error", text: message });
     record({ type: "session_end" });
     recorder.current = null;
-    closeAll();
     setStatus("off");
     setError(message);
   }
 
   useEffect(() => closeAll, []);
 
-  /** Start button: connect the mouth, then the ears. */
+  /** Keep the newest line in view. */
+  useEffect(() => {
+    messageList.current?.scrollTo({ top: messageList.current.scrollHeight });
+  }, [messages]);
+
+  /** Start button: connect the mouth, then the ears, then say hello. */
   async function start() {
     closeAll();
     const mine = session.current;
@@ -79,6 +87,7 @@ export function VoiceCheck() {
     setStatus("starting");
     setError(null);
     setTranscript("");
+    setMessages([]);
     setLog([]);
     setTurnEndMs(null);
     setFirstAudioMs(null);
@@ -90,13 +99,20 @@ export function VoiceCheck() {
           setFirstAudioMs(ms);
           record({ type: "first_audio", ms, measures: "reply requested to first audio" });
         },
+        onSpoken: (text) => {
+          newConversation.agentSaid(text);
+          setMessages(newConversation.messages);
+          record({ type: "agent_said", text });
+        },
         onFinished: () => {
           setStatus("listening");
           record({ type: "agent_finished" });
         },
         onError: (message) => end(message),
       });
+      const newConversation = new Conversation(scenario, newSpeaker);
       speaker.current = newSpeaker;
+      conversation.current = newConversation;
       await newSpeaker.connect();
       if (session.current !== mine) return;
       const newListener = await Listener.start(token, {
@@ -105,8 +121,8 @@ export function VoiceCheck() {
       });
       if (session.current !== mine) return newListener.stop();
       listener.current = newListener;
-      setStatus("listening");
       record({ type: "connected" });
+      await speak(newConversation.greet());
     } catch (cause) {
       if (session.current === mine) end(describe(cause));
     }
@@ -150,9 +166,13 @@ export function VoiceCheck() {
   }
 
   /** Carry out the brain's decision: speak, go quiet, or do nothing. */
-  function act(decision: ReturnType<typeof decideBase>) {
+  function act(decision: Decision) {
     record({ type: "decision", text: `${decision.action} (${decision.reason})` });
-    if (decision.action === "reply") speak();
+    const current = conversation.current;
+    if (decision.action === "reply" && current) {
+      void speak(current.reply(decision.text));
+      setMessages(current.messages);
+    }
     if (decision.action === "stop_speaking") stopSpeaking();
   }
 
@@ -160,17 +180,24 @@ export function VoiceCheck() {
     return speaker.current?.isSpeaking ?? false;
   }
 
-  function speak() {
-    const current = speaker.current;
-    if (!current) return;
+  /** Follows one reply. If it fails, the session goes on, so the caller can try again. */
+  async function speak(reply: Promise<void>) {
+    const mine = session.current;
     setStatus("speaking");
-    current.speak(FIXED_REPLY).catch((cause: unknown) => {
-      if (speaker.current === current) end(describe(cause));
-    });
+    setError(null);
+    try {
+      await reply;
+    } catch (cause) {
+      if (session.current !== mine) return;
+      const message = describe(cause);
+      record({ type: "error", text: message });
+      setError(`${message} Please say that again.`);
+      setStatus("listening");
+    }
   }
 
   function stopSpeaking() {
-    speaker.current?.stop();
+    conversation.current?.interrupt();
     setStatus("listening");
   }
 
@@ -179,16 +206,11 @@ export function VoiceCheck() {
     action();
   }
 
-  const running = status === "listening" || status === "speaking";
-
   return (
     <section className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
         <Button onClick={() => (status === "off" ? void start() : press("End session", () => end()))} primary>
           {status === "off" ? "Start" : "End session"}
-        </Button>
-        <Button onClick={() => press("Say the test sentence", speak)} disabled={!running}>
-          Say the test sentence
         </Button>
         <Button onClick={() => press("Stop speaking", stopSpeaking)} disabled={status !== "speaking"}>
           Stop speaking
@@ -209,6 +231,25 @@ export function VoiceCheck() {
         <p className="mt-2 min-h-16 rounded-md border border-neutral-200 px-4 py-3">
           {transcript || <span className="text-neutral-500">Your words will appear here.</span>}
         </p>
+      </div>
+
+      <div>
+        <h3 className="font-medium">The conversation so far</h3>
+        <p className="text-sm text-neutral-600">
+          What the agent remembers. If you interrupt, it keeps only the words you heard.
+        </p>
+        <ol
+          ref={messageList}
+          className="mt-2 max-h-80 space-y-2 overflow-y-auto rounded-md border border-neutral-200 px-4 py-3"
+        >
+          {messages.length === 0 && <li className="text-neutral-500">Nothing yet.</li>}
+          {messages.map((message, i) => (
+            <li key={i}>
+              <span className="font-medium">{message.from === "agent" ? "Agent" : "You"}:</span>{" "}
+              {message.text}
+            </li>
+          ))}
+        </ol>
       </div>
 
       <dl className="grid gap-4 sm:grid-cols-2">

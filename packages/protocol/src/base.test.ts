@@ -4,7 +4,7 @@ import { decideBase } from "./base";
 describe("decideBase (Agent A)", () => {
   it("replies when the engine says the caller is done", () => {
     const d = decideBase({ type: "ended", transcript: "A large latte." }, { agentSpeaking: false });
-    expect(d.action).toBe("reply");
+    expect(d).toMatchObject({ action: "reply", text: "A large latte." });
   });
 
   it("ignores a turn with no words", () => {
