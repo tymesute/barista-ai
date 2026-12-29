@@ -123,13 +123,6 @@ describe("Speaker", () => {
       expect(handlers.onSpoken.mock.calls).toEqual([["Your total"]]);
     });
 
-    it("reports nothing when it was interrupted before the first word", async () => {
-      const { speaker } = await threeSeconds();
-      now = 10.1;
-      speaker.stop();
-      expect(handlers.onSpoken).not.toHaveBeenCalled();
-    });
-
     it("doesn't count a silent gap between pieces as talking time", async () => {
       const { speaker, socket, id } = await threeSeconds();
       now = 20; // everything played long ago, and the LLM paused

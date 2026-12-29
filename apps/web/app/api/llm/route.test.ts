@@ -112,7 +112,7 @@ describe("POST /api/llm", () => {
 
   it.each([
     ["in production", "NODE_ENV", "production", 403],
-    ["without a key", "GEMINI_API_KEY", " ", 503],
+    ["without a key", "GEMINI_API_KEY", " ", 502],
   ])("is switched off %s", async (_name, setting, value, status) => {
     vi.stubEnv(setting, value);
     expect((await send()).status).toBe(status);

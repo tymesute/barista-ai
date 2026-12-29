@@ -30,19 +30,22 @@ export class LlmError extends Error {
   }
 }
 
-interface GeminiRequest {
-  apiKey: string;
+interface ReplyOptions {
   instructions: string;
   messages: ChatMessage[];
   /** Aborting this cancels the request, even halfway through a reply. */
   signal: AbortSignal;
 }
 
-/** Asks Gemini for the next reply and hands over the words as they arrive. */
-export async function* streamGemini(request: GeminiRequest): AsyncGenerator<string> {
+/** Asks the LLM for the next reply and hands over the words as they arrive. */
+export async function* streamReply(request: ReplyOptions): AsyncGenerator<string> {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) {
+    throw new LlmError("No Gemini key yet. Add GEMINI_API_KEY to apps/web/.env.local.", false);
+  }
   const response = await fetch(ENDPOINT, {
     method: "POST",
-    headers: { "x-goog-api-key": request.apiKey, "Content-Type": "application/json" },
+    headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: request.instructions }] },
       contents: request.messages.map(({ from, text }) => ({

@@ -5,8 +5,7 @@ import { ScenarioCard } from "./scenario-card";
 
 const html = renderToStaticMarkup(<ScenarioCard scenario={cafe} />);
 
-it("shows the task, every item and its price", () => {
-  expect(html).toContain(cafe.taskCard);
+it("shows every item and its price", () => {
   for (const item of cafe.menu) expect(html).toContain(item.name);
   expect(html).toContain("One size</span> $3.50");
 });

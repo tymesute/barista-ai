@@ -29,7 +29,6 @@ export class Speaker {
   private contextId: string | null = null;
   private requestedAt = 0;
   private nextStart = 0;
-  private gotAudio = false;
   private allReceived = false;
   /** Seconds of audio received for this reply, and when each word in it ends. */
   private receivedSeconds = 0;
@@ -80,7 +79,6 @@ export class Speaker {
     const contextId = crypto.randomUUID();
     this.contextId = contextId;
     this.requestedAt = performance.now();
-    this.gotAudio = false;
     this.allReceived = false;
     this.receivedSeconds = 0;
     this.words = [];
@@ -192,8 +190,7 @@ export class Speaker {
     const samples = new Float32Array(bytes.buffer, 0, Math.floor(bytes.byteLength / 4));
     if (samples.length === 0) return;
 
-    if (!this.gotAudio) {
-      this.gotAudio = true;
+    if (this.receivedSeconds === 0) {
       this.handlers.onFirstAudio(performance.now() - this.requestedAt);
     }
 

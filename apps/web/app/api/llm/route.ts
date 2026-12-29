@@ -1,10 +1,10 @@
 import { buildPrompt, scenarios } from "@repo/scenarios";
 import { ReplyRequest } from "@repo/schema";
-import { LlmError, streamGemini } from "@/lib/gemini";
+import { LlmError, streamReply } from "@/lib/gemini";
 
 /**
  * How long each try has to produce its first words. Two entries means one retry.
- * Gemini usually starts within about 1.2 s but sometimes stalls, so the first wait is short.
+ * The LLM usually starts within about 1.2 s but sometimes stalls, so the first wait is short.
  */
 const FIRST_WORDS_MS = [1_500, 5_000];
 /** Once words are flowing, how long a gap may last. */
@@ -26,15 +26,11 @@ export async function POST(request: Request): Promise<Response> {
   const scenario = scenarios.find(({ id }) => id === parsed.data.scenarioId);
   if (!scenario) return fail(400, "Unknown template.");
 
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) return fail(503, "No Gemini key yet. Add GEMINI_API_KEY to apps/web/.env.local.");
-
   const instructions = buildPrompt(scenario);
   let problem = "The LLM took too long to answer.";
   for (const limit of FIRST_WORDS_MS) {
     const attempt = new AbortController();
-    const words = streamGemini({
-      apiKey,
+    const words = streamReply({
       instructions,
       messages: parsed.data.messages,
       signal: AbortSignal.any([request.signal, attempt.signal]),

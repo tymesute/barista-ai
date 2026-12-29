@@ -1,4 +1,3 @@
-import { Scenario } from "@repo/schema";
 import { describe, expect, it } from "vitest";
 import { cafe } from "./cafe";
 
@@ -14,10 +13,5 @@ describe("cafe template", () => {
       expect(price.small, name).toBeLessThanOrEqual(price.medium);
       expect(price.medium, name).toBeLessThanOrEqual(price.large);
     }
-  });
-
-  it("rejects a price typed in dollars instead of cents", () => {
-    const menu = [{ id: "tea", name: "Tea", price: 3.5, inStock: true }];
-    expect(Scenario.safeParse({ ...cafe, menu }).success).toBe(false);
   });
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import { decideBase } from "@repo/protocol";
-import type { ChatMessage, Decision, Scenario, SessionEvent, SttMessage } from "@repo/schema";
+import type { ChatMessage, Decision, Scenario, SessionEvent, SttMessage, TurnEvent } from "@repo/schema";
 import { useEffect, useRef, useState } from "react";
 import { Conversation } from "@/lib/conversation";
 import { Listener } from "@/lib/listener";
@@ -128,16 +128,16 @@ export function VoiceCheck({ scenario }: { scenario: Scenario }) {
     }
   }
 
-  /** The ears heard something. Log it, then ask the brain what to do. */
+  /** The ears heard something. Log it, then let the brain decide. */
   function handleHeard(message: SttMessage) {
     if (message.type === "error") return end(message.message ?? "Cartesia listening error.");
     if (message.type === "connected") return;
-    if (message.type === "turn.start") setTranscript("");
     if ("transcript" in message) setTranscript(message.transcript);
     if (message.type === "turn.eager_end") record({ type: message.type, text: message.transcript });
     if (message.type === "turn.resume") record({ type: message.type });
 
     if (message.type === "turn.start") {
+      setTranscript("");
       const soundStarted = listener.current?.loudSince;
       record({
         type: message.type,
@@ -146,7 +146,7 @@ export function VoiceCheck({ scenario }: { scenario: Scenario }) {
           measures: "sound began to turn.start (rough)",
         }),
       });
-      act(decideBase({ type: "started" }, { agentSpeaking: isSpeaking() }));
+      decide({ type: "started" });
     } else if (message.type === "turn.end") {
       const quietSince = listener.current?.lastLoudAt;
       const quietMs = quietSince == null ? null : performance.now() - quietSince;
@@ -156,13 +156,13 @@ export function VoiceCheck({ scenario }: { scenario: Scenario }) {
         text: message.transcript,
         ...(quietMs !== null && { ms: quietMs, measures: "caller went quiet to turn.end (rough)" }),
       });
-      act(
-        decideBase(
-          { type: "ended", transcript: message.transcript },
-          { agentSpeaking: isSpeaking() },
-        ),
-      );
+      decide({ type: "ended", transcript: message.transcript });
     }
+  }
+
+  /** Asks the brain what to do, then does it. The only place that picks the brain. */
+  function decide(event: TurnEvent) {
+    act(decideBase(event, { agentSpeaking: isSpeaking() }));
   }
 
   /** Carry out the brain's decision: speak, go quiet, or do nothing. */

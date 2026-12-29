@@ -4,8 +4,9 @@ import type { Speaker } from "./speaker";
 
 /**
  * The memory, and the replies made from it. The LLM forgets everything between
- * turns, so the whole conversation is sent each time. It holds only the agent's words that were played
- * out loud, so after an interruption the agent knows what the caller missed.
+ * turns, so the whole conversation is sent each time. It holds only the agent's
+ * words that were played out loud, so after an interruption the agent knows what
+ * the caller missed.
  */
 export class Conversation {
   /** Replaced, never changed in place, so the page notices each new line. */
