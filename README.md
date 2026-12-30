@@ -1,11 +1,10 @@
 # Barista AI ☕️
 
-A voice agent you can talk to in your browser. Order from a cafe out loud, and it answers in real time.
+A simple voice agent you can talk to in your browser. Order from a cafe out loud, and it answers in real time.
 
 - **Streams everything:** it starts speaking before its reply is fully written.
 - **Handles interruptions:** talk over it and it stops the voice, cancels the reply and listens.
 - **Remembers what you heard:** if you cut it off, only the words that were spoken stay in the conversation.
-- **Keeps keys on the server:** the browser gets short-lived tokens, never an API key.
 
 Known limit: it stops at any sound you make, even "mm-hmm".
 
