@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-/** What a listening engine tells us about the caller, whichever engine it is. */
+/** What speech recognition tells us about the caller's turn. */
 export const TurnEvent = z.discriminatedUnion("type", [
   z.object({ type: z.literal("started") }),
   z.object({ type: z.literal("ended"), transcript: z.string() }),

@@ -4,7 +4,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Barista AI",
-  description: "Two voice agents compared: one basic, one that waits for you to finish and notices your mood.",
+  description: "Order from a cafe out loud, and talk over the agent whenever you like.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

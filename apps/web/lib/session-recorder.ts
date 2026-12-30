@@ -10,7 +10,6 @@ export class SessionRecorder {
   private readonly log: SessionLog = {
     id: crypto.randomUUID(),
     startedAt: new Date().toISOString(),
-    agent: "A",
     engine: STT_MODEL,
     events: [],
   };

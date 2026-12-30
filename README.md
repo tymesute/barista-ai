@@ -1,8 +1,22 @@
 # Barista AI
 
-A voice agent you can talk to in your browser that tries not to interrupt you, compared side by side with a typical bot.
+A voice agent you can talk to in your browser. Order from a cafe out loud, and it answers in real time.
 
-**Status:** early. You can order from a cafe out loud with Agent A, the basic bot, and talk over it. Agent B, the turn-taking protocol, moods and benchmark are planned.
+- **Streams everything:** it starts speaking before its reply is fully written.
+- **Handles interruptions:** talk over it and it stops the voice, cancels the reply and listens.
+- **Remembers what you heard:** if you cut it off, only the words that were spoken stay in the conversation.
+- **Keeps keys on the server:** the browser gets short-lived tokens, never an API key.
+
+Known limit: it stops at any sound you make, even "mm-hmm".
+
+## How it works
+
+```
+mic → Cartesia Ink 2 → decide → Gemini → Cartesia Sonic → speakers
+      speech to text   reply,   writes   text to speech
+                       stop or  the reply
+                       wait
+```
 
 ## Run it
 
@@ -20,9 +34,11 @@ While a session is running, mic audio is sent to Cartesia and the text of the co
 
 | Path | What it is |
 |---|---|
-| `apps/web` | Next.js site: test page, mic capture, playback, conversation memory, server routes |
+| `apps/web` | Next.js site: page, mic capture, playback, conversation memory, server routes |
 | `packages/schema` | Zod types shared by everything |
 | `packages/scenarios` | Conversation templates as data, and the agent's instructions |
-| `packages/protocol` | Turn-taking decisions as pure TypeScript, with tests |
+| `packages/protocol` | Decides when to reply, stop or wait, as pure TypeScript |
 
 `pnpm test`, `pnpm typecheck` and `pnpm build` run in CI.
+
+Notes on Cartesia's API, with timings we measured, are in [docs/cartesia.md](docs/cartesia.md).

@@ -6,11 +6,10 @@ export interface TurnContext {
 }
 
 /**
- * Agent A: does exactly what the listening engine says, with no judgement.
- * Agent B's protocol will take the same inputs and return the same Decision.
+ * Decides what the agent does next, following what speech recognition reports.
  * Pure function: no I/O, no clock, no randomness.
  */
-export function decideBase(event: TurnEvent, context: TurnContext): Decision {
+export function decideTurn(event: TurnEvent, context: TurnContext): Decision {
   switch (event.type) {
     case "started":
       return context.agentSpeaking
@@ -19,6 +18,6 @@ export function decideBase(event: TurnEvent, context: TurnContext): Decision {
     case "ended":
       return event.transcript.trim() === ""
         ? { action: "wait", reason: "turn ended with no words" }
-        : { action: "reply", text: event.transcript, reason: "engine says the caller is done" };
+        : { action: "reply", text: event.transcript, reason: "speech recognition says the caller is done" };
   }
 }

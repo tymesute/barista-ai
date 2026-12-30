@@ -28,7 +28,6 @@ export type SessionEvent = z.infer<typeof SessionEvent>;
 export const SessionLog = z.object({
   id: z.uuid(),
   startedAt: z.iso.datetime(),
-  agent: z.enum(["A", "B"]),
   engine: z.string().max(50),
   events: z.array(SessionEvent).max(5_000),
 });

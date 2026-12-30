@@ -1,6 +1,6 @@
 "use client";
 
-import { decideBase } from "@repo/protocol";
+import { decideTurn } from "@repo/protocol";
 import type { ChatMessage, Decision, Scenario, SessionEvent, SttMessage, TurnEvent } from "@repo/schema";
 import { useEffect, useRef, useState } from "react";
 import { Conversation } from "@/lib/conversation";
@@ -162,7 +162,7 @@ export function VoiceCheck({ scenario }: { scenario: Scenario }) {
 
   /** Asks the brain what to do, then does it. The only place that picks the brain. */
   function decide(event: TurnEvent) {
-    act(decideBase(event, { agentSpeaking: isSpeaking() }));
+    act(decideTurn(event, { agentSpeaking: isSpeaking() }));
   }
 
   /** Carry out the brain's decision: speak, go quiet, or do nothing. */

@@ -6,13 +6,13 @@ import Page from "./page";
 const html = renderToStaticMarkup(<Page />);
 
 it("explains the project, then shows the task and the voice controls", () => {
-  const order = ["<h1", "Agent B", cafe.taskCard, "Start</button>"].map((text) => html.indexOf(text));
+  const order = ["<h1", cafe.taskCard, "Start</button>"].map((text) => html.indexOf(text));
   expect(order).not.toContain(-1);
   expect(order).toEqual([...order].sort((a, b) => a - b));
 });
 
-it("says that Agent B isn't built yet", () => {
-  expect(html).toContain("not built yet");
+it("says where a caller's voice and words are sent", () => {
+  expect(html).toMatch(/mic audio is sent to Cartesia[\s\S]*Gemini/);
 });
 
 it("keeps what's sold out and the agent's rules off the whole page", () => {
