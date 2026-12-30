@@ -41,3 +41,7 @@ While a session is running, mic audio is sent to Cartesia and the text of the co
 `pnpm test`, `pnpm typecheck` and `pnpm build` run in CI.
 
 Notes on Cartesia's API, with timings we measured, are in [docs/cartesia.md](docs/cartesia.md).
+
+## License
+
+[MIT](LICENSE)
