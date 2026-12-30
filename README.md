@@ -1,4 +1,4 @@
-# Barista AI
+# Barista AI ☕️
 
 A voice agent you can talk to in your browser. Order from a cafe out loud, and it answers in real time.
 
