@@ -7,6 +7,8 @@ const Cents = z.number().int().positive();
 export const MenuItem = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
+  /** How it comes unless the customer asks for a change, such as "whole milk". */
+  madeWith: z.string().min(1).optional(),
   price: z.union([Cents, z.object({ small: Cents, medium: Cents, large: Cents })]),
   inStock: z.boolean(),
 });
@@ -23,7 +25,7 @@ export const Scenario = z.object({
   /** What we ask the tester to do. */
   taskCard: z.string().min(1),
   menu: z.array(MenuItem).min(1),
-  /** Extra facts that both the tester and the agent can see. */
+  /** Shown under the menu on the page. The agent never sees it, so give it the same facts in `rules`. */
   menuNote: z.string(),
   /** How the agent should behave. For the LLM only, never shown on the page. */
   rules: z.array(z.string().min(1)).min(1),

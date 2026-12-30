@@ -9,28 +9,23 @@ const SHARED_RULES = [
   "If the customer says you got something wrong, check these instructions. If what you said isn't in them, say you made a mistake and correct it. Never defend it or add new details.",
 ];
 
-/**
- * Turns a template into the instructions the LLM gets with every request.
- * Agent A and Agent B use exactly the same text.
- */
+/** Turns a template into the instructions the LLM gets with every request. */
 export function buildPrompt(scenario: Scenario): string {
   return [
     scenario.role,
     `You have already greeted the customer by saying: "${scenario.openingLine}" Don't greet them again.`,
-    `Rules:\n${bullets([...SHARED_RULES, ...scenario.rules])}`,
     `Menu:\n${bullets(scenario.menu.map(menuLine))}`,
-    scenario.menuNote,
-  ]
-    .filter((part) => part !== "")
-    .join("\n\n");
+    // Last, because the LLM follows the rules more reliably there.
+    `Rules:\n${bullets([...SHARED_RULES, ...scenario.rules])}`,
+  ].join("\n\n");
 }
 
-function menuLine({ name, price, inStock }: MenuItem): string {
+function menuLine({ name, madeWith, price, inStock }: MenuItem): string {
   const prices =
     typeof price === "number"
       ? `${dollars(price)}, one size`
       : `small ${dollars(price.small)}, medium ${dollars(price.medium)}, large ${dollars(price.large)}`;
-  return `${name}: ${prices}${inStock ? "" : " (SOLD OUT today)"}`;
+  return `${name}${madeWith ? ` (made with ${madeWith})` : ""}: ${prices}${inStock ? "" : " (SOLD OUT today)"}`;
 }
 
 function bullets(lines: string[]): string {
